@@ -1,0 +1,9 @@
+apiVersion: kro.run/v1alpha1
+kind: ScalingTest
+metadata:
+  name: autoscale-demo
+  namespace: default
+spec:
+  replicas: 10
+  cpu: "2"
+  memory: "4Gi"

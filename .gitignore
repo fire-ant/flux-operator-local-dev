@@ -28,3 +28,6 @@ go.work.sum
 bin/
 Brewfile.lock.json
 
+# Karpenter build cache
+build/
+

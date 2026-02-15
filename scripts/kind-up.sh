@@ -15,6 +15,14 @@ install_cluster() {
 cat <<EOF | kind create cluster --name ${cluster_name} --wait 5m --config=-
 kind: Cluster
 apiVersion: kind.x-k8s.io/v1alpha4
+containerdConfigPatches:
+  - |-
+    [plugins."io.containerd.grpc.v1.cri".registry]
+      config_path = "/etc/containerd/certs.d"
+    [plugins."io.containerd.grpc.v1.cri".containerd]
+      discard_unpacked_layers = false
+    [plugins."io.containerd.metadata.v1.bolt"]
+      content_sharing_policy = "isolated"
 nodes:
   - role: control-plane
     image: kindest/node:${cluster_version}

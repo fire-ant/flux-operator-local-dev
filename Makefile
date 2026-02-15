@@ -10,6 +10,7 @@
 # - Kubectl
 # - Flux CLI
 # - Flux Operator CLI
+# - Go (for building Karpenter KWOK provider)
 
 SHELL = /usr/bin/env bash -o pipefail
 .SHELLFLAGS = -ec
@@ -20,7 +21,7 @@ all: up
 ##@ General
 
 .PHONY: up
-up: cluster-up flux-push flux-up ## Create the local cluster and registry, install Flux and the cluster addons
+up: cluster-up karpenter-build flux-push flux-up ## Create the local cluster and registry, install Flux and the cluster addons
 
 .PHONY: down
 down: cluster-down ## Delete the local cluster and registry
@@ -50,6 +51,23 @@ cluster-up: ## Creates a Kubernetes KinD cluster and a local registry bind to lo
 
 cluster-down: ## Shutdown the Kubernetes KinD cluster and the local registry.
 	./scripts/kind-down.sh
+
+##@ Karpenter
+
+karpenter-build: ## Build and install Karpenter with KWOK provider
+	./scripts/karpenter-build.sh
+
+.PHONY: scale
+scale: ## Deploy stream pods + inference DaemonSet to trigger autoscaling
+	kubectl apply -f kubernetes/apps/a10-stream-test.yaml
+	@echo "Watching nodes (Ctrl+C to stop)..."
+	@kubectl get nodes -w
+
+.PHONY: descale
+descale: ## Remove stream workload and let Karpenter consolidate nodes
+	kubectl delete -f kubernetes/apps/a10-stream-test.yaml --ignore-not-found
+	@echo "Watching nodes (Ctrl+C to stop)..."
+	@kubectl get nodes -w
 
 ##@ Artifacts
 
