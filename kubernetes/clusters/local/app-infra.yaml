@@ -1,0 +1,41 @@
+apiVersion: fluxcd.controlplane.io/v1
+kind: ResourceSet
+metadata:
+  name: app-infra
+  namespace: flux-system
+spec:
+  inputsFrom:
+    - kind: ResourceSetInputProvider
+      name: registry
+  commonMetadata:
+    labels:
+      toolkit.fluxcd.io/tenant: platform-team
+  resources:
+    - apiVersion: source.toolkit.fluxcd.io/v1
+      kind: OCIRepository
+      metadata:
+        name: app-infra-source
+        namespace: << inputs.provider.namespace >>
+      spec:
+        interval: 1m
+        insecure: << inputs.insecure >>
+        url: "oci://<< inputs.repository >>/flux-app-infra-sync"
+        ref:
+          tag: << inputs.tag | quote >>
+    - apiVersion: kustomize.toolkit.fluxcd.io/v1
+      kind: Kustomization
+      metadata:
+        name: app-infra-sync
+        namespace: << inputs.provider.namespace >>
+      spec:
+        dependsOn:
+          - name: infra-sync
+        interval: 1h
+        retryInterval: 1m
+        timeout: 5m
+        path: ./
+        prune: true
+        wait: true
+        sourceRef:
+          kind: OCIRepository
+          name: app-infra-source

@@ -40,4 +40,5 @@ diff_push() {
 
 diff_push "${registry}/flux-cluster-sync:local" "${kubernetes_path}/clusters/${cluster_name}"
 diff_push "${registry}/flux-infra-sync:local" "${kubernetes_path}/infra"
+diff_push "${registry}/flux-app-infra-sync:local" "${kubernetes_path}/app-infra"
 diff_push "${registry}/flux-apps-sync:local" "${kubernetes_path}/apps"

@@ -1,0 +1,52 @@
+apiVersion: fluxcd.controlplane.io/v1
+kind: ResourceSet
+metadata:
+  name: bucket-group-rgd
+  namespace: flux-system
+  annotations:
+    fluxcd.controlplane.io/reconcileTimeout: "5m"
+spec:
+  dependsOn:
+    - apiVersion: fluxcd.controlplane.io/v1
+      kind: ResourceSet
+      name: kro
+      namespace: flux-system
+      ready: true
+  commonMetadata:
+    labels:
+      toolkit.fluxcd.io/tenant: platform-team
+  resources:
+    - apiVersion: kro.run/v1alpha1
+      kind: ResourceGraphDefinition
+      metadata:
+        name: bucketgroup
+      spec:
+        schema:
+          apiVersion: v1alpha1
+          kind: BucketGroup
+          spec:
+            count: integer | required=true minimum=1
+            namePrefix: string | required=true
+          status:
+            bucketCount: ${size(buckets)}
+          additionalPrinterColumns:
+            - name: Count
+              type: integer
+              jsonPath: .spec.count
+            - name: Created
+              type: integer
+              jsonPath: .status.bucketCount
+        resources:
+          - id: buckets
+            forEach:
+              - idx: ${lists.range(schema.spec.count)}
+            readyWhen:
+              - ${true}
+            template:
+              apiVersion: s3.services.k8s.aws/v1alpha1
+              kind: Bucket
+              metadata:
+                name: ${schema.spec.namePrefix + '-' + string(idx)}
+                namespace: ${schema.metadata.namespace}
+              spec:
+                name: ${schema.spec.namePrefix + '-' + string(idx)}

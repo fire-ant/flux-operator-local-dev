@@ -1,0 +1,421 @@
+apiVersion: fluxcd.controlplane.io/v1
+kind: ResourceSet
+metadata:
+  name: ack-controllers
+  namespace: flux-system
+  annotations:
+    fluxcd.controlplane.io/reconcileTimeout: "10m"
+spec:
+  dependsOn:
+    - apiVersion: fluxcd.controlplane.io/v1
+      kind: ResourceSet
+      name: localstack
+      namespace: flux-system
+      ready: true
+  inputs:
+    - namespace: ack-system
+  commonMetadata:
+    labels:
+      toolkit.fluxcd.io/tenant: platform-team
+  wait: true
+  resources:
+    # Shared resources
+    - apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: << inputs.namespace >>
+    - apiVersion: v1
+      kind: Secret
+      metadata:
+        name: ack-user-secrets
+        namespace: << inputs.namespace >>
+      type: Opaque
+      stringData:
+        credentials: |
+          [default]
+          aws_access_key_id = test
+          aws_secret_access_key = test
+
+    # EC2 Controller
+    - apiVersion: source.toolkit.fluxcd.io/v1
+      kind: OCIRepository
+      metadata:
+        name: ack-ec2-controller
+        namespace: << inputs.namespace >>
+      spec:
+        interval: "1h"
+        url: oci://public.ecr.aws/aws-controllers-k8s/ec2-chart
+        layerSelector:
+          mediaType: "application/vnd.cncf.helm.chart.content.v1.tar+gzip"
+          operation: copy
+        ref:
+          semver: "1.9.x"
+    - apiVersion: helm.toolkit.fluxcd.io/v2
+      kind: HelmRelease
+      metadata:
+        name: ack-ec2-controller
+        namespace: << inputs.namespace >>
+      spec:
+        interval: 12h
+        install:
+          strategy:
+            name: RetryOnFailure
+            retryInterval: 2m
+          crds: CreateReplace
+          remediation:
+            retries: -1
+        upgrade:
+          strategy:
+            name: RetryOnFailure
+            retryInterval: 3m
+          crds: CreateReplace
+          remediation:
+            retries: -1
+        releaseName: ack-ec2-controller
+        chartRef:
+          kind: OCIRepository
+          name: ack-ec2-controller
+        values:
+          aws:
+            region: us-east-1
+            account_id: "000000000000"
+            endpoint_url: http://localstack.localstack.svc.cluster.local:4566
+            allow_unsafe_aws_endpoint_urls: true
+            credentials:
+              secretName: ack-user-secrets
+              secretKey: credentials
+              profile: default
+          serviceAccount:
+            create: true
+            name: ack-ec2-controller
+          resources:
+            limits:
+              cpu: 100m
+              memory: 128Mi
+            requests:
+              cpu: 50m
+              memory: 64Mi
+          log:
+            level: info
+            enable_development_logging: true
+          watchNamespace: ""
+
+    # EKS Controller
+    - apiVersion: source.toolkit.fluxcd.io/v1
+      kind: OCIRepository
+      metadata:
+        name: ack-eks-controller
+        namespace: << inputs.namespace >>
+      spec:
+        interval: "1h"
+        url: oci://public.ecr.aws/aws-controllers-k8s/eks-chart
+        layerSelector:
+          mediaType: "application/vnd.cncf.helm.chart.content.v1.tar+gzip"
+          operation: copy
+        ref:
+          semver: "1.11.x"
+    - apiVersion: helm.toolkit.fluxcd.io/v2
+      kind: HelmRelease
+      metadata:
+        name: ack-eks-controller
+        namespace: << inputs.namespace >>
+      spec:
+        interval: 12h
+        install:
+          strategy:
+            name: RetryOnFailure
+            retryInterval: 2m
+          crds: CreateReplace
+          remediation:
+            retries: -1
+        upgrade:
+          strategy:
+            name: RetryOnFailure
+            retryInterval: 3m
+          crds: CreateReplace
+          remediation:
+            retries: -1
+        releaseName: ack-eks-controller
+        chartRef:
+          kind: OCIRepository
+          name: ack-eks-controller
+        values:
+          aws:
+            region: us-east-1
+            account_id: "000000000000"
+            endpoint_url: http://localstack.localstack.svc.cluster.local:4566
+            allow_unsafe_aws_endpoint_urls: true
+            credentials:
+              secretName: ack-user-secrets
+              secretKey: credentials
+              profile: default
+          serviceAccount:
+            create: true
+            name: ack-eks-controller
+          resources:
+            limits:
+              cpu: 100m
+              memory: 128Mi
+            requests:
+              cpu: 50m
+              memory: 64Mi
+          log:
+            level: info
+            enable_development_logging: true
+          watchNamespace: ""
+
+    # SNS Controller
+    - apiVersion: source.toolkit.fluxcd.io/v1
+      kind: OCIRepository
+      metadata:
+        name: ack-sns-controller
+        namespace: << inputs.namespace >>
+      spec:
+        interval: "1h"
+        url: oci://public.ecr.aws/aws-controllers-k8s/sns-chart
+        layerSelector:
+          mediaType: "application/vnd.cncf.helm.chart.content.v1.tar+gzip"
+          operation: copy
+        ref:
+          semver: "1.3.x"
+    - apiVersion: helm.toolkit.fluxcd.io/v2
+      kind: HelmRelease
+      metadata:
+        name: ack-sns-controller
+        namespace: << inputs.namespace >>
+      spec:
+        interval: 12h
+        install:
+          strategy:
+            name: RetryOnFailure
+            retryInterval: 2m
+          crds: CreateReplace
+          remediation:
+            retries: -1
+        upgrade:
+          strategy:
+            name: RetryOnFailure
+            retryInterval: 3m
+          crds: CreateReplace
+          remediation:
+            retries: -1
+        releaseName: ack-sns-controller
+        chartRef:
+          kind: OCIRepository
+          name: ack-sns-controller
+        values:
+          aws:
+            region: us-east-1
+            account_id: "000000000000"
+            endpoint_url: http://localstack.localstack.svc.cluster.local:4566
+            allow_unsafe_aws_endpoint_urls: true
+            credentials:
+              secretName: ack-user-secrets
+              secretKey: credentials
+              profile: default
+          serviceAccount:
+            create: true
+            name: ack-sns-controller
+          resources:
+            limits:
+              cpu: 100m
+              memory: 128Mi
+            requests:
+              cpu: 50m
+              memory: 64Mi
+          log:
+            level: info
+            enable_development_logging: true
+          watchNamespace: ""
+
+    # SQS Controller
+    - apiVersion: source.toolkit.fluxcd.io/v1
+      kind: OCIRepository
+      metadata:
+        name: ack-sqs-controller
+        namespace: << inputs.namespace >>
+      spec:
+        interval: "1h"
+        url: oci://public.ecr.aws/aws-controllers-k8s/sqs-chart
+        layerSelector:
+          mediaType: "application/vnd.cncf.helm.chart.content.v1.tar+gzip"
+          operation: copy
+        ref:
+          semver: "1.4.x"
+    - apiVersion: helm.toolkit.fluxcd.io/v2
+      kind: HelmRelease
+      metadata:
+        name: ack-sqs-controller
+        namespace: << inputs.namespace >>
+      spec:
+        interval: 12h
+        install:
+          strategy:
+            name: RetryOnFailure
+            retryInterval: 2m
+          crds: CreateReplace
+          remediation:
+            retries: -1
+        upgrade:
+          strategy:
+            name: RetryOnFailure
+            retryInterval: 3m
+          crds: CreateReplace
+          remediation:
+            retries: -1
+        releaseName: ack-sqs-controller
+        chartRef:
+          kind: OCIRepository
+          name: ack-sqs-controller
+        values:
+          aws:
+            region: us-east-1
+            account_id: "000000000000"
+            endpoint_url: http://localstack.localstack.svc.cluster.local:4566
+            allow_unsafe_aws_endpoint_urls: true
+            credentials:
+              secretName: ack-user-secrets
+              secretKey: credentials
+              profile: default
+          serviceAccount:
+            create: true
+            name: ack-sqs-controller
+          resources:
+            limits:
+              cpu: 100m
+              memory: 128Mi
+            requests:
+              cpu: 50m
+              memory: 64Mi
+          log:
+            level: info
+            enable_development_logging: true
+          watchNamespace: ""
+
+    # S3 Controller
+    - apiVersion: source.toolkit.fluxcd.io/v1
+      kind: OCIRepository
+      metadata:
+        name: ack-s3-controller
+        namespace: << inputs.namespace >>
+      spec:
+        interval: "1h"
+        url: oci://public.ecr.aws/aws-controllers-k8s/s3-chart
+        layerSelector:
+          mediaType: "application/vnd.cncf.helm.chart.content.v1.tar+gzip"
+          operation: copy
+        ref:
+          semver: "1.3.x"
+    - apiVersion: helm.toolkit.fluxcd.io/v2
+      kind: HelmRelease
+      metadata:
+        name: ack-s3-controller
+        namespace: << inputs.namespace >>
+      spec:
+        interval: 12h
+        install:
+          strategy:
+            name: RetryOnFailure
+            retryInterval: 2m
+          crds: CreateReplace
+          remediation:
+            retries: -1
+        upgrade:
+          strategy:
+            name: RetryOnFailure
+            retryInterval: 3m
+          crds: CreateReplace
+          remediation:
+            retries: -1
+        releaseName: ack-s3-controller
+        chartRef:
+          kind: OCIRepository
+          name: ack-s3-controller
+        values:
+          aws:
+            region: us-east-1
+            account_id: "000000000000"
+            endpoint_url: http://s3.localhost.localstack.cloud:4566
+            allow_unsafe_aws_endpoint_urls: true
+            credentials:
+              secretName: ack-user-secrets
+              secretKey: credentials
+              profile: default
+          serviceAccount:
+            create: true
+            name: ack-s3-controller
+          resources:
+            limits:
+              cpu: 100m
+              memory: 128Mi
+            requests:
+              cpu: 50m
+              memory: 64Mi
+          log:
+            level: info
+            enable_development_logging: true
+          watchNamespace: ""
+
+    # Kinesis Controller
+    - apiVersion: source.toolkit.fluxcd.io/v1
+      kind: OCIRepository
+      metadata:
+        name: ack-kinesis-controller
+        namespace: << inputs.namespace >>
+      spec:
+        interval: "1h"
+        url: oci://public.ecr.aws/aws-controllers-k8s/kinesis-chart
+        layerSelector:
+          mediaType: "application/vnd.cncf.helm.chart.content.v1.tar+gzip"
+          operation: copy
+        ref:
+          semver: "1.2.x"
+    - apiVersion: helm.toolkit.fluxcd.io/v2
+      kind: HelmRelease
+      metadata:
+        name: ack-kinesis-controller
+        namespace: << inputs.namespace >>
+      spec:
+        interval: 12h
+        install:
+          strategy:
+            name: RetryOnFailure
+            retryInterval: 2m
+          crds: CreateReplace
+          remediation:
+            retries: -1
+        upgrade:
+          strategy:
+            name: RetryOnFailure
+            retryInterval: 3m
+          crds: CreateReplace
+          remediation:
+            retries: -1
+        releaseName: ack-kinesis-controller
+        chartRef:
+          kind: OCIRepository
+          name: ack-kinesis-controller
+        values:
+          aws:
+            region: us-east-1
+            account_id: "000000000000"
+            endpoint_url: http://localstack.localstack.svc.cluster.local:4566
+            allow_unsafe_aws_endpoint_urls: true
+            credentials:
+              secretName: ack-user-secrets
+              secretKey: credentials
+              profile: default
+          serviceAccount:
+            create: true
+            name: ack-kinesis-controller
+          resources:
+            limits:
+              cpu: 100m
+              memory: 128Mi
+            requests:
+              cpu: 50m
+              memory: 64Mi
+          log:
+            level: info
+            enable_development_logging: true
+          watchNamespace: ""

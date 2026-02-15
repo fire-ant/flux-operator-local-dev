@@ -26,7 +26,46 @@ nodes:
             node-labels: "ingress-ready=true"
   - role: worker
     image: kindest/node:${cluster_version}
+    extraPortMappings:
+      - containerPort: 80
+        hostPort: 80
+        protocol: TCP
+      - containerPort: 443
+        hostPort: 443
+        protocol: TCP
+      # Flux Operator Web UI (NodePort 30080 -> localhost:9080)
+      - containerPort: 30080
+        hostPort: 9080
+        protocol: TCP
+      # LocalStack NodePort for external access
+      - containerPort: 30566
+        hostPort: 30566
+        protocol: TCP
+    extraMounts:
+      # Mount Docker socket for LocalStack EC2 instance simulation
+      - hostPath: /var/run/docker.sock
+        containerPath: /var/run/docker.sock
+
 EOF
+}
+
+patch_coredns() {
+  echo "patching CoreDNS for LocalStack S3 virtual-hosted addressing"
+  kubectl get configmap coredns -n kube-system -o json | \
+    python3 -c "
+import json, sys
+cm = json.load(sys.stdin)
+corefile = cm['data']['Corefile']
+if 'localhost.localstack.cloud' not in corefile:
+    corefile = corefile.replace(
+        'kubernetes cluster.local',
+        'rewrite name regex (.+)\\\\.localhost\\\\.localstack\\\\.cloud localstack.localstack.svc.cluster.local\n    kubernetes cluster.local'
+    )
+    cm['data']['Corefile'] = corefile
+json.dump(cm, sys.stdout)
+" | kubectl apply --server-side --force-conflicts -f-
+  kubectl rollout restart deploy coredns -n kube-system
+  kubectl rollout status deploy coredns -n kube-system --timeout=30s
 }
 
 register_registry() {
@@ -56,6 +95,7 @@ fi
 if [ "$(kind get clusters | grep ${cluster_name})" != "${cluster_name}" ]; then
   install_cluster
   register_registry
+  patch_coredns
 else
   echo "cluster ${cluster_name} exists"
 fi

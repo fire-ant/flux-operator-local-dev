@@ -13,6 +13,10 @@ echo "Waiting for cluster addons sync to complete"
 flux-operator -n flux-system wait rset infra --timeout=5m
 flux tree kustomization infra-sync
 
+echo "Waiting for app-infra sync to complete"
+flux-operator -n flux-system wait rset app-infra --timeout=5m
+flux tree kustomization app-infra-sync
+
 echo "Waiting for apps sync to complete"
 flux-operator -n flux-system wait rset apps --timeout=5m
 flux tree kustomization apps-sync

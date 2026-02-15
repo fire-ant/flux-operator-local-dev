@@ -1,0 +1,8 @@
+apiVersion: kro.run/v1alpha1
+kind: BucketGroup
+metadata:
+  name: test-buckets
+  namespace: default
+spec:
+  count: 3
+  namePrefix: test-bucket

@@ -5,8 +5,14 @@
 
 set -o errexit
 
+echo "Reconciling cluster sync"
+flux reconcile kustomization flux-system --with-source
+
 echo "Waiting for cluster addons sync to complete"
 flux reconcile kustomization infra-sync --with-source
+
+echo "Waiting for app-infra sync to complete"
+flux reconcile kustomization app-infra-sync --with-source
 
 echo "Waiting for apps sync to complete"
 flux reconcile kustomization apps-sync --with-source

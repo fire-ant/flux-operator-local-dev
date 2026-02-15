@@ -32,6 +32,17 @@ sync: flux-push flux-sync ## Build, push and reconcile the local manifests with 
 ls: ## List all deployed resources
 	flux-operator -n flux-system tree ks flux-system
 
+.PHONY: verify
+verify: ## Verify LocalStack resources created by ACK controllers
+	@echo "=== LocalStack Health ==="
+	@curl -sf http://localhost:30566/_localstack/health | python3 -c "import sys,json;svcs=json.load(sys.stdin)['services'];enabled=['ec2','iam','sts','s3','sns','sqs','kinesis','secretsmanager','cloudwatch'];print('\n'.join(f'  {s}: {svcs.get(s,\"not found\")}' for s in enabled))"
+	@echo ""
+	@echo "=== S3 Buckets (LocalStack) ==="
+	@curl -sf http://s3.localhost.localstack.cloud:30566/ | python3 -c "import sys,xml.etree.ElementTree as ET; [print(b.find('{http://s3.amazonaws.com/doc/2006-03-01/}Name').text) for b in ET.fromstring(sys.stdin.read()).findall('.//{http://s3.amazonaws.com/doc/2006-03-01/}Bucket')]" 2>/dev/null || echo "No S3 buckets"
+	@echo ""
+	@echo "=== Kubernetes ACK Resources ==="
+	@kubectl get bucket.s3.services.k8s.aws -A 2>/dev/null || echo "No S3 buckets"
+
 ##@ Cluster
 
 cluster-up: ## Creates a Kubernetes KinD cluster and a local registry bind to localhost:5050.
